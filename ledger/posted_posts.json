@@ -3,6 +3,10 @@
   "claims": [
     {
       "date": "2026-12-03",
+      "category": "dua"
+    },
+    {
+      "date": "2026-12-03",
       "category": "morning_adhkar"
     },
     {
