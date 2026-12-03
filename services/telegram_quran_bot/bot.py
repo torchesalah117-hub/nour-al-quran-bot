@@ -4,10 +4,12 @@ import argparse
 import asyncio
 import json
 import logging
+import os
 import urllib.error
 import urllib.parse
 import urllib.request
 from datetime import date, datetime, time, timedelta
+from pathlib import Path
 
 from services.telegram_quran_bot.config import Schedule, Settings, load_settings
 from services.telegram_quran_bot.content import (
@@ -16,6 +18,7 @@ from services.telegram_quran_bot.content import (
     format_message,
     load_content,
 )
+from services.telegram_quran_bot.deduplication import claim_post, has_claim
 
 
 LOGGER = logging.getLogger("telegram_quran_bot")
@@ -151,6 +154,30 @@ async def post_for_schedule(
     )
 
 
+async def post_category_once(
+    settings: Settings,
+    category: str,
+    post_date: date,
+) -> None:
+    schedule = next(
+        (item for item in settings.schedules if item.category == category),
+        None,
+    )
+    if schedule is None:
+        raise ValueError(f"No enabled schedule is configured for category: {category}.")
+
+    library = load_content(CONTENT_PATH)
+    item = choose_content(library, category, post_date.toordinal())
+    message = format_message(item)
+    await asyncio.to_thread(send_telegram_message, settings, message)
+    LOGGER.info(
+        "Published %s post for %s using source %s.",
+        category,
+        post_date.isoformat(),
+        item.source,
+    )
+
+
 async def schedule_loop(settings: Settings, schedule: Schedule) -> None:
     while True:
         now = datetime.now(settings.timezone)
@@ -209,6 +236,25 @@ def main() -> None:
         action="store_true",
         help="verify Telegram bot and channel access without sending a message",
     )
+    mode.add_argument(
+        "--claim-once",
+        metavar="CATEGORY",
+        help="claim a category for today's Algeria date without contacting Telegram",
+    )
+    mode.add_argument(
+        "--send-claimed",
+        metavar="CATEGORY",
+        help="send a previously claimed category once, then exit",
+    )
+    parser.add_argument(
+        "--state-file",
+        type=Path,
+        help="persistent post ledger path required by claim and send modes",
+    )
+    parser.add_argument(
+        "--post-date",
+        help="Algeria-local date (YYYY-MM-DD) associated with a claimed post",
+    )
     args = parser.parse_args()
 
     logging.basicConfig(
@@ -230,6 +276,37 @@ def main() -> None:
         except (ValueError, RuntimeError) as exc:
             parser.exit(1, f"Connection check failed: {exc}\n")
         print("Telegram connection and channel posting permission verified. No message was sent.")
+        return
+
+    if args.claim_once is not None:
+        if args.state_file is None:
+            parser.error("--claim-once requires --state-file.")
+        try:
+            library = load_content(CONTENT_PATH)
+            if args.claim_once not in library:
+                raise ValueError(f"No content is configured for category: {args.claim_once}.")
+            should_send, post_date = claim_post(
+                args.state_file,
+                args.claim_once,
+                timezone_name=os.environ.get("TIMEZONE", "Africa/Algiers"),
+            )
+        except ValueError as exc:
+            parser.exit(1, f"Could not claim post: {exc}\n")
+        print(f"should_send={'true' if should_send else 'false'}")
+        print(f"post_date={post_date.isoformat()}")
+        return
+
+    if args.send_claimed is not None:
+        if args.state_file is None or args.post_date is None:
+            parser.error("--send-claimed requires --state-file and --post-date.")
+        try:
+            post_date = date.fromisoformat(args.post_date)
+            if not has_claim(args.state_file, args.send_claimed, post_date):
+                raise ValueError("No matching post claim exists; refusing to send.")
+            settings = load_settings()
+            asyncio.run(post_category_once(settings, args.send_claimed, post_date))
+        except (ValueError, RuntimeError) as exc:
+            parser.exit(1, f"Could not publish claimed post: {exc}\n")
         return
 
     try:

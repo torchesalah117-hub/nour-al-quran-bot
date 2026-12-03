@@ -28,7 +28,8 @@ A Python scheduler that publishes source-linked Quran verses, morning and evenin
 ## Where things live
 
 - `services/telegram_quran_bot/` — Python Telegram bot, schedule configuration, cited message library, and tests
-- `artifacts/quran-bot-runner/` — deployable operations wrapper; production command starts the existing Python worker on a Reserved VM
+- `artifacts/quran-bot-runner/` — operations preview for the bot
+- `.github/workflows/quran-telegram-schedule.yml` — GitHub Actions schedule for five daily one-post runs
 - `artifacts/api-server/` — shared Express API service
 - `lib/api-spec/` — OpenAPI contract
 
@@ -37,7 +38,7 @@ A Python scheduler that publishes source-linked Quran verses, morning and evenin
 - The bot uses Telegram's HTTPS Bot API directly and Python's standard library; credentials are read only from environment variables.
 - Content is curated in a local JSON file with references, rather than generated at publish time.
 - The scheduler waits for local scheduled times and does not replay messages missed during downtime.
-- The project deployment target is a VM; the bot's production start command is configured in the `Quran Bot Runner` artifact manifest.
+- GitHub Actions is the requested scheduled runner; its separate ledger branch prevents duplicate category/date posts. The Replit VM configuration remains optional and is not required for that workflow.
 
 ## Product
 

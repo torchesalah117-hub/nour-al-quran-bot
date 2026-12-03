@@ -1,0 +1,113 @@
+name: Quran Telegram scheduled posts
+
+on:
+  schedule:
+    # GitHub cron uses UTC; Algeria is UTC+01:00.
+    - cron: "0 6 * * *" # 07:00 Algeria — morning adhkar
+    - cron: "0 8 * * *" # 09:00 Algeria — Quran verse
+    - cron: "0 12 * * *" # 13:00 Algeria — dua
+    - cron: "0 17 * * *" # 18:00 Algeria — evening adhkar
+    - cron: "0 19 * * *" # 20:00 Algeria — reminder
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  preview:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Preview all scheduled content without sending
+        run: python -m services.telegram_quran_bot.bot --preview
+
+  scheduled-post:
+    if: github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    concurrency:
+      group: quran-telegram-scheduled-posts
+      cancel-in-progress: false
+    permissions:
+      contents: write
+    env:
+      TIMEZONE: Africa/Algiers
+      STATE_BRANCH: quran-bot-post-ledger
+      STATE_WORKTREE: ../quran-bot-post-ledger
+      STATE_FILE: ../quran-bot-post-ledger/ledger/posted_posts.json
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+          persist-credentials: true
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Select the category from the scheduled UTC time
+        id: category
+        env:
+          SCHEDULE_CRON: ${{ github.event.schedule }}
+        shell: bash
+        run: |
+          case "$SCHEDULE_CRON" in
+            "0 6 * * *") category="morning_adhkar" ;;
+            "0 8 * * *") category="quran_verse" ;;
+            "0 12 * * *") category="dua" ;;
+            "0 17 * * *") category="evening_adhkar" ;;
+            "0 19 * * *") category="reminder" ;;
+            *) echo "Unexpected schedule: $SCHEDULE_CRON" >&2; exit 1 ;;
+          esac
+          echo "category=$category" >> "$GITHUB_OUTPUT"
+      - name: Prepare the persistent ledger branch
+        shell: bash
+        run: |
+          refs="$(git ls-remote --heads origin "refs/heads/$STATE_BRANCH")"
+          if [ -n "$refs" ]; then
+            git fetch origin "refs/heads/$STATE_BRANCH:refs/remotes/origin/$STATE_BRANCH"
+            git worktree add -b "$STATE_BRANCH" "$STATE_WORKTREE" "origin/$STATE_BRANCH"
+          else
+            git worktree add -b "$STATE_BRANCH" "$STATE_WORKTREE" HEAD
+          fi
+          mkdir -p "$(dirname "$STATE_FILE")"
+          git -C "$STATE_WORKTREE" config user.name "github-actions[bot]"
+          git -C "$STATE_WORKTREE" config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+      - name: Claim this category and Algeria-local date
+        id: claim
+        env:
+          POST_CATEGORY: ${{ steps.category.outputs.category }}
+        run: |
+          python -m services.telegram_quran_bot.bot \
+            --claim-once "$POST_CATEGORY" \
+            --state-file "$STATE_FILE" >> "$GITHUB_OUTPUT"
+      - name: Save the claim before contacting Telegram
+        if: steps.claim.outputs.should_send == 'true'
+        env:
+          POST_CATEGORY: ${{ steps.category.outputs.category }}
+          POST_DATE: ${{ steps.claim.outputs.post_date }}
+        run: |
+          git -C "$STATE_WORKTREE" add ledger/posted_posts.json
+          git -C "$STATE_WORKTREE" commit \
+            -m "chore(bot-state): reserve $POST_CATEGORY for $POST_DATE"
+          git -C "$STATE_WORKTREE" push origin "HEAD:$STATE_BRANCH"
+      - name: Send the claimed post once
+        if: steps.claim.outputs.should_send == 'true'
+        env:
+          POST_CATEGORY: ${{ steps.category.outputs.category }}
+          POST_DATE: ${{ steps.claim.outputs.post_date }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHANNEL_ID: ${{ secrets.TELEGRAM_CHANNEL_ID }}
+        run: |
+          python -m services.telegram_quran_bot.bot \
+            --send-claimed "$POST_CATEGORY" \
+            --post-date "$POST_DATE" \
+            --state-file "$STATE_FILE"
+      - name: Skip an already claimed post
+        if: steps.claim.outputs.should_send == 'false'
+        run: echo "This category is already claimed for this Algeria-local date; nothing was sent."
