@@ -1,0 +1,104 @@
+{
+  "quran_verse": [
+    {
+      "title": "Qur'an reminder",
+      "arabic": "أَلَا بِذِكْرِ اللَّهِ تَطْمَئِنُّ الْقُلُوبُ",
+      "meaning": "Meaning: Surely in the remembrance of Allah do hearts find comfort.",
+      "source": "Qur'an 13:28 · Quran.com",
+      "source_url": "https://quran.com/13/28"
+    },
+    {
+      "title": "Qur'an reminder",
+      "arabic": "فَإِنَّ مَعَ الْعُسْرِ يُسْرًا",
+      "meaning": "Meaning: So, surely with hardship comes ease.",
+      "source": "Qur'an 94:5 · Quran.com",
+      "source_url": "https://quran.com/94/5"
+    },
+    {
+      "title": "Qur'an reminder",
+      "arabic": "لَا يُكَلِّفُ اللَّهُ نَفْسًا إِلَّا وُسْعَهَا",
+      "meaning": "Meaning: Allah does not burden a soul beyond its capacity.",
+      "source": "Qur'an 2:286 · Quran.com",
+      "source_url": "https://quran.com/2/286"
+    }
+  ],
+  "morning_adhkar": [
+    {
+      "title": "Morning adhkar",
+      "arabic": "اللَّهُمَّ بِكَ أَصْبَحْنَا وَبِكَ أَمْسَيْنَا وَبِكَ نَحْيَا وَبِكَ نَمُوتُ وَإِلَيْكَ الْمَصِيرُ",
+      "meaning": "Meaning: O Allah, by You we enter the morning and the evening; by You we live and die, and to You is the return.",
+      "source": "Jami` at-Tirmidhi 3391",
+      "source_url": "https://sunnah.com/tirmidhi:3391",
+      "note": "The morning wording of the supplication."
+    },
+    {
+      "title": "Morning adhkar · Sayyid al-Istighfar",
+      "arabic": "اللَّهُمَّ أَنْتَ رَبِّي لَا إِلَهَ إِلَّا أَنْتَ، خَلَقْتَنِي وَأَنَا عَبْدُكَ، وَأَنَا عَلَى عَهْدِكَ وَوَعْدِكَ مَا اسْتَطَعْتُ، أَعُوذُ بِكَ مِنْ شَرِّ مَا صَنَعْتُ، أَبُوءُ لَكَ بِنِعْمَتِكَ عَلَيَّ، وَأَبُوءُ بِذَنْبِي، فَاغْفِرْ لِي، فَإِنَّهُ لَا يَغْفِرُ الذُّنُوبَ إِلَّا أَنْتَ.",
+      "meaning": "Meaning: O Allah, You are my Lord; none has the right to be worshipped except You. You created me and I am Your servant. I seek refuge in You from the evil of what I have done, acknowledge Your blessings and my sins, so forgive me; none forgives sins except You.",
+      "source": "Sahih al-Bukhari 6306",
+      "source_url": "https://sunnah.com/bukhari:6306",
+      "note": "The Prophet ﷺ taught this supplication for the day and night."
+    }
+  ],
+  "evening_adhkar": [
+    {
+      "title": "Evening adhkar",
+      "arabic": "اللَّهُمَّ بِكَ أَمْسَيْنَا وَبِكَ أَصْبَحْنَا وَبِكَ نَحْيَا وَبِكَ نَمُوتُ وَإِلَيْكَ النُّشُورُ",
+      "meaning": "Meaning: O Allah, by You we enter the evening and the morning; by You we live and die, and to You is the resurrection.",
+      "source": "Jami` at-Tirmidhi 3391",
+      "source_url": "https://sunnah.com/tirmidhi:3391",
+      "note": "The evening wording of the supplication."
+    },
+    {
+      "title": "Evening adhkar · Sayyid al-Istighfar",
+      "arabic": "اللَّهُمَّ أَنْتَ رَبِّي لَا إِلَهَ إِلَّا أَنْتَ، خَلَقْتَنِي وَأَنَا عَبْدُكَ، وَأَنَا عَلَى عَهْدِكَ وَوَعْدِكَ مَا اسْتَطَعْتُ، أَعُوذُ بِكَ مِنْ شَرِّ مَا صَنَعْتُ، أَبُوءُ لَكَ بِنِعْمَتِكَ عَلَيَّ، وَأَبُوءُ بِذَنْبِي، فَاغْفِرْ لِي، فَإِنَّهُ لَا يَغْفِرُ الذُّنُوبَ إِلَّا أَنْتَ.",
+      "meaning": "Meaning: O Allah, You are my Lord; none has the right to be worshipped except You. You created me and I am Your servant. I seek refuge in You from the evil of what I have done, acknowledge Your blessings and my sins, so forgive me; none forgives sins except You.",
+      "source": "Sahih al-Bukhari 6306",
+      "source_url": "https://sunnah.com/bukhari:6306",
+      "note": "The Prophet ﷺ taught this supplication for the day and night."
+    }
+  ],
+  "dua": [
+    {
+      "title": "A Qur'anic dua",
+      "arabic": "رَبَّنَا آتِنَا فِي الدُّنْيَا حَسَنَةً وَفِي الْآخِرَةِ حَسَنَةً وَقِنَا عَذَابَ النَّارِ",
+      "meaning": "Meaning: Our Lord, grant us good in this world and the Hereafter, and protect us from the punishment of the Fire.",
+      "source": "Qur'an 2:201 · Quran.com",
+      "source_url": "https://quran.com/2/201"
+    },
+    {
+      "title": "A dua for forgiveness",
+      "arabic": "اللَّهُمَّ أَنْتَ رَبِّي لَا إِلَهَ إِلَّا أَنْتَ، خَلَقْتَنِي وَأَنَا عَبْدُكَ، وَأَنَا عَلَى عَهْدِكَ وَوَعْدِكَ مَا اسْتَطَعْتُ، أَعُوذُ بِكَ مِنْ شَرِّ مَا صَنَعْتُ، أَبُوءُ لَكَ بِنِعْمَتِكَ عَلَيَّ، وَأَبُوءُ بِذَنْبِي، فَاغْفِرْ لِي، فَإِنَّهُ لَا يَغْفِرُ الذُّنُوبَ إِلَّا أَنْتَ.",
+      "meaning": "Meaning: O Allah, You are my Lord; none has the right to be worshipped except You. You created me and I am Your servant. I seek refuge in You from the evil of what I have done, acknowledge Your blessings and my sins, so forgive me; none forgives sins except You.",
+      "source": "Sahih al-Bukhari 6306",
+      "source_url": "https://sunnah.com/bukhari:6306",
+      "note": "Known as Sayyid al-Istighfar."
+    }
+  ],
+  "reminder": [
+    {
+      "title": "A daily reminder",
+      "arabic": "",
+      "meaning": "Make justice, kindness, and generosity part of your everyday conduct.",
+      "source": "Reflection on Qur'an 16:90 · Quran.com",
+      "source_url": "https://quran.com/16/90",
+      "note": "This is a reflection, not a quotation from a hadith."
+    },
+    {
+      "title": "A daily reminder",
+      "arabic": "",
+      "meaning": "When you need help, turn to patience and prayer.",
+      "source": "Reflection on Qur'an 2:45 · Quran.com",
+      "source_url": "https://quran.com/2/45",
+      "note": "This is a reflection, not a quotation from a hadith."
+    },
+    {
+      "title": "A daily reminder",
+      "arabic": "",
+      "meaning": "Keep remembrance of Allah close; the Qur'an says hearts find comfort in His remembrance.",
+      "source": "Reflection on Qur'an 13:28 · Quran.com",
+      "source_url": "https://quran.com/13/28",
+      "note": "This is a reflection, not a quotation from a hadith."
+    }
+  ]
+}

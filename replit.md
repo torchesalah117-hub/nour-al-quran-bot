@@ -1,15 +1,20 @@
-# [Project name]
+# Quran and Adhkar Telegram Bot
 
-_Replace the heading above with the project's name, and this line with one sentence describing what this app does for users._
+A Python scheduler that publishes source-linked Quran verses, morning and evening adhkar, duas, and Islamic reflections to a Telegram channel.
 
 ## Run & Operate
 
 - `pnpm --filter @workspace/api-server run dev` — run the API server (port 5000)
+- `python -m services.telegram_quran_bot.bot` — run the Telegram posting scheduler
+- `python -m services.telegram_quran_bot.bot --preview` — preview messages without sending
+- `python -m unittest discover -s services/telegram_quran_bot/tests -v` — run bot checks
 - `pnpm run typecheck` — full typecheck across all packages
 - `pnpm run build` — typecheck + build all packages
 - `pnpm --filter @workspace/api-spec run codegen` — regenerate API hooks and Zod schemas from the OpenAPI spec
 - `pnpm --filter @workspace/db run push` — push DB schema changes (dev only)
-- Required env: `DATABASE_URL` — Postgres connection string
+- Bot secrets: `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHANNEL_ID`
+- Bot settings: `TIMEZONE` (default `Africa/Algiers`) and `POST_TIME_*` values; see `services/telegram_quran_bot/README.md`
+- Existing API service env: `DATABASE_URL` — Postgres connection string
 
 ## Stack
 
@@ -22,15 +27,19 @@ _Replace the heading above with the project's name, and this line with one sente
 
 ## Where things live
 
-_Populate as you build — short repo map plus pointers to the source-of-truth file for DB schema, API contracts, theme files, etc._
+- `services/telegram_quran_bot/` — Python Telegram bot, schedule configuration, cited message library, and tests
+- `artifacts/api-server/` — shared Express API service
+- `lib/api-spec/` — OpenAPI contract
 
 ## Architecture decisions
 
-_Populate as you build — non-obvious choices a reader couldn't infer from the code (3-5 bullets)._
+- The bot uses Telegram's HTTPS Bot API directly and Python's standard library; credentials are read only from environment variables.
+- Content is curated in a local JSON file with references, rather than generated at publish time.
+- The scheduler waits for local scheduled times and does not replay messages missed during downtime.
 
 ## Product
 
-_Describe the high-level user-facing capabilities of this app once they exist._
+The Telegram bot posts a small rotating set of sourced Islamic content on a daily schedule. Messages link to the original verse or hadith; reminders are labeled as reflections rather than hadith quotations.
 
 ## User preferences
 
@@ -43,3 +52,4 @@ _Populate as you build — sharp edges, "always run X before Y" rules._
 ## Pointers
 
 - See the `pnpm-workspace` skill for workspace structure, TypeScript setup, and package details
+- See `services/telegram_quran_bot/README.md` for Telegram setup, schedules, and operation

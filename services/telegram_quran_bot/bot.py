@@ -1,0 +1,244 @@
+from __future__ import annotations
+
+import argparse
+import asyncio
+import json
+import logging
+import urllib.error
+import urllib.parse
+import urllib.request
+from datetime import date, datetime, time, timedelta
+
+from services.telegram_quran_bot.config import Schedule, Settings, load_settings
+from services.telegram_quran_bot.content import (
+    CONTENT_PATH,
+    choose_content,
+    format_message,
+    load_content,
+)
+
+
+LOGGER = logging.getLogger("telegram_quran_bot")
+
+
+def next_occurrence(now: datetime, at: time) -> datetime:
+    if now.tzinfo is None:
+        raise ValueError("now must be timezone-aware.")
+    local_now = now
+    candidate = local_now.replace(
+        hour=at.hour,
+        minute=at.minute,
+        second=0,
+        microsecond=0,
+    )
+    if candidate <= local_now:
+        candidate += timedelta(days=1)
+    return candidate
+
+
+def send_telegram_message(settings: Settings, message: str) -> None:
+    endpoint = f"https://api.telegram.org/bot{settings.bot_token}/sendMessage"
+    payload = json.dumps(
+        {
+            "chat_id": settings.channel_id,
+            "text": message,
+            "disable_web_page_preview": True,
+        }
+    ).encode("utf-8")
+    request = urllib.request.Request(
+        endpoint,
+        data=payload,
+        headers={"Content-Type": "application/json"},
+        method="POST",
+    )
+
+    try:
+        with urllib.request.urlopen(request, timeout=20) as response:
+            result = json.loads(response.read().decode("utf-8"))
+    except urllib.error.HTTPError as exc:
+        raise RuntimeError(f"Telegram API returned HTTP {exc.code}.") from None
+    except urllib.error.URLError as exc:
+        reason_type = type(exc.reason).__name__
+        raise RuntimeError(f"Could not reach Telegram (network error: {reason_type}).") from None
+    except (TimeoutError, json.JSONDecodeError, UnicodeDecodeError):
+        raise RuntimeError("Telegram returned a response that could not be read.") from None
+
+    if not result.get("ok"):
+        error_code = result.get("error_code", "unknown")
+        raise RuntimeError(f"Telegram rejected the message (error code {error_code}).")
+
+
+def telegram_api_get(
+    settings: Settings,
+    method: str,
+    parameters: dict[str, str] | None = None,
+) -> dict:
+    query = urllib.parse.urlencode(parameters or {})
+    endpoint = f"https://api.telegram.org/bot{settings.bot_token}/{method}"
+    if query:
+        endpoint = f"{endpoint}?{query}"
+    request = urllib.request.Request(
+        endpoint,
+        headers={"Accept": "application/json"},
+        method="GET",
+    )
+
+    try:
+        with urllib.request.urlopen(request, timeout=20) as response:
+            payload = json.loads(response.read().decode("utf-8"))
+    except urllib.error.HTTPError as exc:
+        raise RuntimeError(f"Telegram API returned HTTP {exc.code} during {method}.") from None
+    except urllib.error.URLError as exc:
+        reason_type = type(exc.reason).__name__
+        raise RuntimeError(f"Could not reach Telegram (network error: {reason_type}).") from None
+    except (TimeoutError, json.JSONDecodeError, UnicodeDecodeError):
+        raise RuntimeError(f"Telegram returned an unreadable response during {method}.") from None
+
+    if not isinstance(payload, dict) or not payload.get("ok"):
+        error_code = payload.get("error_code", "unknown") if isinstance(payload, dict) else "unknown"
+        raise RuntimeError(f"Telegram rejected {method} (error code {error_code}).")
+
+    result = payload.get("result")
+    if not isinstance(result, dict):
+        raise RuntimeError(f"Telegram returned an unexpected result during {method}.")
+    return result
+
+
+def verify_telegram_connection(settings: Settings) -> None:
+    """Check bot identity and channel posting access without sending a message."""
+    bot = telegram_api_get(settings, "getMe")
+    bot_id = bot.get("id")
+    if not isinstance(bot_id, int):
+        raise RuntimeError("Telegram did not return a valid bot identity.")
+
+    chat = telegram_api_get(
+        settings,
+        "getChat",
+        {"chat_id": settings.channel_id},
+    )
+    if chat.get("type") != "channel":
+        raise RuntimeError("TELEGRAM_CHANNEL_ID does not point to a Telegram channel.")
+
+    membership = telegram_api_get(
+        settings,
+        "getChatMember",
+        {"chat_id": settings.channel_id, "user_id": str(bot_id)},
+    )
+    status = membership.get("status")
+    can_post = status == "creator" or (
+        status == "administrator" and membership.get("can_post_messages") is True
+    )
+    if not can_post:
+        raise RuntimeError(
+            "The bot can reach Telegram, but it lacks channel posting permission. "
+            "Add it as a channel administrator with permission to post messages."
+        )
+
+
+async def post_for_schedule(
+    settings: Settings,
+    schedule: Schedule,
+    day_index: int,
+) -> None:
+    library = load_content(CONTENT_PATH)
+    item = choose_content(library, schedule.category, day_index)
+    message = format_message(item)
+    await asyncio.to_thread(send_telegram_message, settings, message)
+    LOGGER.info(
+        "Published %s post using source %s.",
+        schedule.category,
+        item.source,
+    )
+
+
+async def schedule_loop(settings: Settings, schedule: Schedule) -> None:
+    while True:
+        now = datetime.now(settings.timezone)
+        next_post = next_occurrence(now, schedule.at)
+        delay = max((next_post - now).total_seconds(), 0)
+        LOGGER.info(
+            "Next %s post scheduled for %s (%s).",
+            schedule.category,
+            next_post.isoformat(timespec="minutes"),
+            settings.timezone_name,
+        )
+        await asyncio.sleep(delay)
+        day_index = datetime.now(settings.timezone).date().toordinal()
+        try:
+            await post_for_schedule(settings, schedule, day_index)
+        except Exception as exc:
+            LOGGER.error("Could not publish %s post: %s", schedule.category, exc)
+
+
+def print_preview(categories: list[str] | None = None) -> None:
+    library = load_content(CONTENT_PATH)
+    selected = categories or list(library)
+    for category in selected:
+        item = choose_content(library, category, date.today().toordinal())
+        print(format_message(item))
+        print()
+
+
+async def run_bot() -> None:
+    settings = load_settings()
+    library = load_content(CONTENT_PATH)
+    unknown = sorted({schedule.category for schedule in settings.schedules} - library.keys())
+    if unknown:
+        raise ValueError(f"Scheduled categories have no content: {', '.join(unknown)}.")
+
+    LOGGER.info(
+        "Bot scheduler started in %s with %d enabled daily posts.",
+        settings.timezone_name,
+        len(settings.schedules),
+    )
+    LOGGER.info("No message is sent at startup; the first post waits for its scheduled time.")
+    await asyncio.gather(*(schedule_loop(settings, schedule) for schedule in settings.schedules))
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description="Scheduled Quran and adhkar Telegram posts.")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument(
+        "--preview",
+        nargs="*",
+        metavar="CATEGORY",
+        help="print today's sample posts without requiring credentials or sending messages",
+    )
+    mode.add_argument(
+        "--check-connection",
+        action="store_true",
+        help="verify Telegram bot and channel access without sending a message",
+    )
+    args = parser.parse_args()
+
+    logging.basicConfig(
+        level=logging.INFO,
+        format="%(asctime)s %(levelname)s %(message)s",
+    )
+
+    if args.preview is not None:
+        try:
+            print_preview(args.preview or None)
+        except ValueError as exc:
+            parser.error(str(exc))
+        return
+
+    if args.check_connection:
+        try:
+            settings = load_settings()
+            verify_telegram_connection(settings)
+        except (ValueError, RuntimeError) as exc:
+            parser.exit(1, f"Connection check failed: {exc}\n")
+        print("Telegram connection and channel posting permission verified. No message was sent.")
+        return
+
+    try:
+        asyncio.run(run_bot())
+    except KeyboardInterrupt:
+        LOGGER.info("Bot scheduler stopped.")
+    except ValueError as exc:
+        parser.error(str(exc))
+
+
+if __name__ == "__main__":
+    main()
