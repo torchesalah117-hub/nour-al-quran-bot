@@ -48,6 +48,18 @@ python -m services.telegram_quran_bot.bot
 
 The scheduler waits for the next configured time and does not send a startup or test message. Stop the workflow to pause scheduled posts.
 
+## Reserved VM deployment
+
+The production service is configured in `artifacts/quran-bot-runner/.replit-artifact/artifact.toml` to run:
+
+```sh
+python -m services.telegram_quran_bot.bot
+```
+
+The project deployment target is `vm` (Reserved VM). The production service sets `TIMEZONE=Africa/Algiers` and the five requested posting times explicitly. Replit Secrets must be available in the production environment; their presence was checked without reading their values. The VM runs the background worker rather than serving the development operations page as a public website.
+
+Publishing is not automatic: use Replit's Publish flow after reviewing its VM settings. Starting the production deployment will begin normal scheduled posts, but it will not send an immediate test message.
+
 The service uses only Python's standard library. Run its checks with:
 
 ```sh

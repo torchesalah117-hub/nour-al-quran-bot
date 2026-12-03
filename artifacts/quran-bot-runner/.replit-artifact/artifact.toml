@@ -1,0 +1,34 @@
+kind = "web"
+previewPath = "/"
+title = "Quran Bot Runner"
+description = "A small operational wrapper for the existing Python Telegram bot, showing its Algeria posting schedule and safe start, preview, and connection-check commands. The Python service remains the background worker for Reserved VM."
+version = "1.0.0"
+id = "artifacts/quran-bot-runner"
+router = "path"
+
+[[services]]
+name = "web"
+paths = [ "/" ]
+localPort = 22253
+
+[services.development]
+run = "pnpm --filter @workspace/quran-bot-runner run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/quran-bot-runner", "run", "build" ]
+
+[services.production.run]
+args = [ "python", "-m", "services.telegram_quran_bot.bot" ]
+
+[services.production.run.env]
+TIMEZONE = "Africa/Algiers"
+POST_TIME_MORNING_ADHKAR = "07:00"
+POST_TIME_QURAN_VERSE = "09:00"
+POST_TIME_DUA = "13:00"
+POST_TIME_EVENING_ADHKAR = "18:00"
+POST_TIME_REMINDER = "20:00"
+PYTHONUNBUFFERED = "1"
+
+[services.env]
+PORT = "22253"
+BASE_PATH = "/"
