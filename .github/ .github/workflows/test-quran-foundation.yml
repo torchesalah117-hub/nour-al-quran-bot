@@ -1,0 +1,23 @@
+
+name: Test Quran Foundation
+
+on:
+  workflow_dispatch:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Get code
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Test Quran Foundation connection
+        env:
+          QURAN_PROD_CLIENT_ID: ${{ secrets.QURAN_PROD_CLIENT_ID }}
+          QURAN_PROD_CLIENT_SECRET: ${{ secrets.QURAN_PROD_CLIENT_SECRET }}
+        run: python -m services.telegram_quran_bot.quran_foundation
