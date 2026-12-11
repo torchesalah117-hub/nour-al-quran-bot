@@ -5,6 +5,7 @@ import asyncio
 import json
 import logging
 import os
+import shutil
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -132,11 +133,7 @@ async def publish_daily_verse_video(settings: Settings, post_date: date) -> None
     try:
         await asyncio.to_thread(send_telegram_video, settings, video_path, caption)
     finally:
-        try:
-            video_path.unlink(missing_ok=True)
-            video_path.parent.rmdir()
-        except OSError:
-            pass
+        shutil.rmtree(video_path.parent, ignore_errors=True)
     LOGGER.info("Published daily Quran video for %s.", post_date.isoformat())
 
 
