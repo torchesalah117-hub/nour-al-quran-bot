@@ -33,7 +33,7 @@ def get_access_token() -> str:
 
     body = urllib.parse.urlencode({
         "grant_type": "client_credentials",
-        "scope": "content.quran.read",
+        "scope": "content.quran.read content.audio.read",
     }).encode()
 
     request = urllib.request.Request(
@@ -111,12 +111,27 @@ def get_daily_verse() -> dict:
 
     verse = result["verse"]
 
+    audio_result = api_get(
+        f"quran/recitations/7?verse_key={urllib.parse.quote(verse_key, safe=':')}"
+    )
+    audio_files = audio_result.get("audio_files", [])
+    if not audio_files:
+        raise RuntimeError(f"No Alafasy audio is available for verse {verse_key}.")
+    audio_path = audio_files[0].get("url", "")
+    audio_url = (
+        audio_path
+        if audio_path.startswith("https://")
+        else urllib.parse.urljoin("https://verses.quran.foundation/", audio_path)
+    )
+
     return {
         "surah": selected_chapter["name_arabic"],
         "surah_number": chapter_id,
         "verse_number": verse["verse_number"],
         "verse_key": verse["verse_key"],
         "arabic": verse["text_uthmani"],
+        "audio_url": audio_url,
+        "reciter": "Mishari Rashid al-Afasy",
     }
 
 
