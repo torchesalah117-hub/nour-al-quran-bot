@@ -71,6 +71,75 @@ def send_telegram_message(settings: Settings, message: str) -> None:
         raise RuntimeError(f"Telegram rejected the message (error code {error_code}).")
 
 
+def send_telegram_video(settings: Settings, video_path: Path, caption: str) -> None:
+    endpoint = f"https://api.telegram.org/bot{settings.bot_token}/sendVideo"
+    boundary = "----NoorQuranBotBoundary7MA4YWxkTrZu0gW"
+    video_bytes = video_path.read_bytes()
+    fields = {
+        "chat_id": settings.channel_id,
+        "caption": caption,
+        "supports_streaming": "true",
+    }
+    parts: list[bytes] = []
+    for name, value in fields.items():
+        parts.extend([
+            f"--{boundary}\r\n".encode(),
+            f'Content-Disposition: form-data; name="{name}"\r\n\r\n'.encode(),
+            value.encode("utf-8"),
+            b"\r\n",
+        ])
+    parts.extend([
+        f"--{boundary}\r\n".encode(),
+        b'Content-Disposition: form-data; name="video"; filename="daily-verse.mp4"\r\n',
+        b"Content-Type: video/mp4\r\n\r\n",
+        video_bytes,
+        b"\r\n",
+        f"--{boundary}--\r\n".encode(),
+    ])
+    request = urllib.request.Request(
+        endpoint,
+        data=b"".join(parts),
+        headers={"Content-Type": f"multipart/form-data; boundary={boundary}"},
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=120) as response:
+            result = json.loads(response.read().decode("utf-8"))
+    except urllib.error.HTTPError as exc:
+        raise RuntimeError(f"Telegram video upload returned HTTP {exc.code}.") from None
+    except urllib.error.URLError as exc:
+        reason_type = type(exc.reason).__name__
+        raise RuntimeError(f"Could not upload video to Telegram (network error: {reason_type}).") from None
+    except (TimeoutError, json.JSONDecodeError, UnicodeDecodeError):
+        raise RuntimeError("Telegram returned an unreadable video-upload response.") from None
+    if not result.get("ok"):
+        error_code = result.get("error_code", "unknown")
+        raise RuntimeError(f"Telegram rejected the video (error code {error_code}).")
+
+
+async def publish_daily_verse_video(settings: Settings, post_date: date) -> None:
+    from services.telegram_quran_bot.quran_foundation import get_daily_verse
+    from services.telegram_quran_bot.daily_video import create_daily_video
+
+    verse = await asyncio.to_thread(get_daily_verse)
+    video_path = await asyncio.to_thread(create_daily_video, verse)
+    caption = (
+        f"آية اليوم من سورة {verse['surah']} "
+        f"({verse['surah_number']}:{verse['verse_number']})\n"
+        f"تلاوة الشيخ مشاري العفاسي\n"
+        f"المصدر: Quran Foundation"
+    )
+    try:
+        await asyncio.to_thread(send_telegram_video, settings, video_path, caption)
+    finally:
+        try:
+            video_path.unlink(missing_ok=True)
+            video_path.parent.rmdir()
+        except OSError:
+            pass
+    LOGGER.info("Published daily Quran video for %s.", post_date.isoformat())
+
+
 def telegram_api_get(
     settings: Settings,
     method: str,
@@ -143,6 +212,13 @@ async def post_for_schedule(
     schedule: Schedule,
     day_index: int,
 ) -> None:
+    if schedule.category == "quran_verse":
+        try:
+            await publish_daily_verse_video(settings, datetime.now(settings.timezone).date())
+            return
+        except Exception as exc:
+            LOGGER.exception("Daily Quran video failed; sending the text verse instead: %s", exc)
+
     library = load_content(CONTENT_PATH)
     item = choose_content(library, schedule.category, day_index)
     message = format_message(item)
@@ -165,6 +241,13 @@ async def post_category_once(
     )
     if schedule is None:
         raise ValueError(f"No enabled schedule is configured for category: {category}.")
+
+    if category == "quran_verse":
+        try:
+            await publish_daily_verse_video(settings, post_date)
+            return
+        except Exception as exc:
+            LOGGER.exception("Daily Quran video failed; sending the text verse instead: %s", exc)
 
     library = load_content(CONTENT_PATH)
     item = choose_content(library, category, post_date.toordinal())
