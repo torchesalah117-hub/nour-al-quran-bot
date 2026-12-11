@@ -50,6 +50,12 @@ jobs:
         uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+      - name: Install video rendering tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg fonts-dejavu-core
+          python -m pip install --upgrade pip
+          python -m pip install Pillow arabic-reshaper python-bidi
       - name: Select the category from the scheduled UTC time
         id: category
         env:
@@ -103,6 +109,8 @@ jobs:
           POST_DATE: ${{ steps.claim.outputs.post_date }}
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHANNEL_ID: ${{ secrets.TELEGRAM_CHANNEL_ID }}
+          QURAN_PROD_CLIENT_ID: ${{ secrets.QURAN_PROD_CLIENT_ID }}
+          QURAN_PROD_CLIENT_SECRET: ${{ secrets.QURAN_PROD_CLIENT_SECRET }}
         run: |
           python -m services.telegram_quran_bot.bot \
             --send-claimed "$POST_CATEGORY" \
