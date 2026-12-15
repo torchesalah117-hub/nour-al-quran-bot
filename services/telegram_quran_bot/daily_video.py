@@ -96,7 +96,7 @@ def _make_card(verse: dict, output: Path) -> None:
     reference = f"{verse['surah']}  |  {verse['surah_number']}:{verse['verse_number']}"
     draw.text((WIDTH // 2, HEIGHT - 350), _shape_arabic(reference), font=reference_font, fill=gold, anchor="mm")
     draw.text((WIDTH // 2, HEIGHT - 255), _shape_arabic("تلاوة مشاري العفاسي"), font=small_font, fill=muted, anchor="mm")
-    draw.text((WIDTH // 2, HEIGHT - 175), "Quran Foundation", font=ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf", 25), fill=muted, anchor="mm")
+    draw.text((WIDTH // 2, HEIGHT - 175), "AlQuran Cloud · ar.alafasy", font=ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf", 25), fill=muted, anchor="mm")
     image.save(output, format="PNG", optimize=True)
 
 
