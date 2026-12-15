@@ -109,8 +109,6 @@ jobs:
           POST_DATE: ${{ steps.claim.outputs.post_date }}
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHANNEL_ID: ${{ secrets.TELEGRAM_CHANNEL_ID }}
-          QURAN_PROD_CLIENT_ID: ${{ secrets.QURAN_PROD_CLIENT_ID }}
-          QURAN_PROD_CLIENT_SECRET: ${{ secrets.QURAN_PROD_CLIENT_SECRET }}
         run: |
           python -m services.telegram_quran_bot.bot \
             --send-claimed "$POST_CATEGORY" \
