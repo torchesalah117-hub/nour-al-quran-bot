@@ -9,7 +9,7 @@ from zoneinfo import ZoneInfo
 
 from services.telegram_quran_bot.bot import post_category_once
 from services.telegram_quran_bot.config import load_settings
-from services.telegram_quran_bot.deduplication import claim_post, has_claim
+from services.telegram_quran_bot.deduplication import claim_post, get_claimed_content_index, has_claim
 
 
 class DeduplicationTests(unittest.TestCase):
@@ -42,6 +42,29 @@ class DeduplicationTests(unittest.TestCase):
 
             self.assertTrue(claim_post(state_file, "dua", now=first_day)[0])
             self.assertTrue(claim_post(state_file, "dua", now=next_day)[0])
+
+    def test_content_selection_is_persisted_and_not_reused_within_30_days(self) -> None:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            state_file = Path(temp_dir) / "ledger.json"
+            selections = []
+            for offset in range(30):
+                now = datetime(2026, 12, 1 + offset, 6, 0, tzinfo=ZoneInfo("UTC"))
+                claimed, post_date = claim_post(
+                    state_file, "reminder", content_count=30, now=now
+                )
+                self.assertTrue(claimed)
+                selections.append(get_claimed_content_index(state_file, "reminder", post_date))
+            self.assertEqual(len(set(selections)), 30)
+
+    def test_duplicate_claim_keeps_original_selection(self) -> None:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            state_file = Path(temp_dir) / "ledger.json"
+            now = datetime(2026, 12, 3, 6, 0, tzinfo=ZoneInfo("UTC"))
+            claim_post(state_file, "dua", content_count=5, now=now)
+            first = get_claimed_content_index(state_file, "dua", date(2026, 12, 3))
+            claimed, _ = claim_post(state_file, "dua", content_count=5, now=now)
+            self.assertFalse(claimed)
+            self.assertEqual(get_claimed_content_index(state_file, "dua", date(2026, 12, 3)), first)
 
     def test_invalid_ledger_fails_closed(self) -> None:
         with tempfile.TemporaryDirectory() as temp_dir:
