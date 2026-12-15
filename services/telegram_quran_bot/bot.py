@@ -19,7 +19,7 @@ from services.telegram_quran_bot.content import (
     format_message,
     load_content,
 )
-from services.telegram_quran_bot.deduplication import claim_post, has_claim
+from services.telegram_quran_bot.deduplication import claim_post, get_claimed_content_index, has_claim
 
 
 LOGGER = logging.getLogger("telegram_quran_bot")
@@ -231,6 +231,7 @@ async def post_category_once(
     settings: Settings,
     category: str,
     post_date: date,
+    content_index: int = 0,
 ) -> None:
     schedule = next(
         (item for item in settings.schedules if item.category == category),
@@ -247,7 +248,12 @@ async def post_category_once(
             LOGGER.exception("Daily Quran video failed; sending the text verse instead: %s", exc)
 
     library = load_content(CONTENT_PATH)
-    item = choose_content(library, category, post_date.toordinal())
+    items = library.get(category, ())
+    if not items:
+        raise ValueError(f"No content is configured for category: {category}.")
+    if content_index >= len(items):
+        raise ValueError("The reserved content index is outside the current library; refusing to send.")
+    item = items[content_index]
     message = format_message(item)
     await asyncio.to_thread(send_telegram_message, settings, message)
     LOGGER.info(
@@ -368,12 +374,15 @@ def main() -> None:
             should_send, post_date = claim_post(
                 args.state_file,
                 args.claim_once,
+                content_count=len(library[args.claim_once]),
                 timezone_name=os.environ.get("TIMEZONE", "Africa/Algiers"),
             )
         except ValueError as exc:
             parser.exit(1, f"Could not claim post: {exc}\n")
         print(f"should_send={'true' if should_send else 'false'}")
         print(f"post_date={post_date.isoformat()}")
+        if should_send:
+            print(f"content_index={get_claimed_content_index(args.state_file, args.claim_once, post_date)}")
         return
 
     if args.send_claimed is not None:
@@ -384,7 +393,8 @@ def main() -> None:
             if not has_claim(args.state_file, args.send_claimed, post_date):
                 raise ValueError("No matching post claim exists; refusing to send.")
             settings = load_settings()
-            asyncio.run(post_category_once(settings, args.send_claimed, post_date))
+            content_index = get_claimed_content_index(args.state_file, args.send_claimed, post_date)
+            asyncio.run(post_category_once(settings, args.send_claimed, post_date, content_index))
         except (ValueError, RuntimeError) as exc:
             parser.exit(1, f"Could not publish claimed post: {exc}\n")
         return
