@@ -128,7 +128,7 @@ async def publish_daily_verse_video(settings: Settings, post_date: date) -> None
         f"آية اليوم من سورة {verse['surah']} "
         f"({verse['surah_number']}:{verse['verse_number']})\n"
         f"تلاوة الشيخ مشاري العفاسي\n"
-        f"المصدر: Quran Foundation"
+        f"الصوت: AlQuran Cloud · ar.alafasy"
     )
     try:
         await asyncio.to_thread(send_telegram_video, settings, video_path, caption)
