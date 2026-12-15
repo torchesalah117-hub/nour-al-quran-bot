@@ -1,135 +1,83 @@
-
 from __future__ import annotations
 
-import base64
 import json
-import os
-import time
 import urllib.error
-import urllib.parse
 import urllib.request
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
 
-AUTH_URL = "https://oauth2.quran.foundation/oauth2/token"
-API_URL = "https://apis.quran.foundation/content/api/v4"
-
-CLIENT_ID = os.environ["QURAN_PROD_CLIENT_ID"]
-CLIENT_SECRET = os.environ["QURAN_PROD_CLIENT_SECRET"]
-
-_access_token = None
-_token_expires_at = 0
-
-
-def get_access_token() -> str:
-    global _access_token, _token_expires_at
-
-    if _access_token and time.time() < _token_expires_at - 30:
-        return _access_token
-
-    credentials = f"{CLIENT_ID}:{CLIENT_SECRET}".encode()
-    basic_auth = base64.b64encode(credentials).decode()
-
-    body = urllib.parse.urlencode({
-        "grant_type": "client_credentials",
-        "scope": "content.quran.read content.audio.read",
-    }).encode()
-
-    request = urllib.request.Request(
-        AUTH_URL,
-        data=body,
-        headers={
-            "Authorization": f"Basic {basic_auth}",
-            "Content-Type": "application/x-www-form-urlencoded",
-        },
-        method="POST",
-    )
-
-    with urllib.request.urlopen(request, timeout=30) as response:
-        data = json.loads(response.read().decode("utf-8"))
-
-    _access_token = data["access_token"]
-    _token_expires_at = time.time() + int(data["expires_in"])
-
-    return _access_token
+API_URL = "https://api.alquran.cloud/v1"
+AUDIO_EDITION = "ar.alafasy"
 
 
 def api_get(path: str) -> dict:
-    token = get_access_token()
-
+    """Read Quran text and Alafasy audio from the public AlQuran Cloud API."""
     request = urllib.request.Request(
-        f"{API_URL}/{path}",
+        f"{API_URL}/{path.lstrip('/')}",
         headers={
-            "x-auth-token": token,
-            "x-client-id": CLIENT_ID,
             "Accept": "application/json",
+            "User-Agent": "NoorQuranTelegramBot/1.0",
         },
+        method="GET",
     )
+    try:
+        with urllib.request.urlopen(request, timeout=30) as response:
+            payload = json.loads(response.read().decode("utf-8"))
+    except urllib.error.HTTPError as exc:
+        raise RuntimeError(f"Quran API returned HTTP {exc.code}.") from None
+    except urllib.error.URLError as exc:
+        raise RuntimeError(
+            f"Could not reach the Quran API (network error: {type(exc.reason).__name__})."
+        ) from None
+    except (TimeoutError, json.JSONDecodeError, UnicodeDecodeError):
+        raise RuntimeError("The Quran API returned an unreadable response.") from None
 
-    with urllib.request.urlopen(request, timeout=30) as response:
-        return json.loads(response.read().decode("utf-8"))
-
-
-def get_chapters() -> dict:
-    return api_get("chapters")
+    if not isinstance(payload, dict) or payload.get("code") != 200:
+        raise RuntimeError("The Quran API did not return a successful response.")
+    data = payload.get("data")
+    if not isinstance(data, dict):
+        raise RuntimeError("The Quran API returned an unexpected response.")
+    return data
 
 
 def get_daily_verse() -> dict:
-    chapters = get_chapters()["chapters"]
-
-    today = datetime.now(
-        ZoneInfo("Africa/Algiers")
-    ).date()
-
-    day_index = today.toordinal() % sum(
-        chapter["verses_count"] for chapter in chapters
-    )
+    """Choose one verse per Algeria-local day, with its matching Alafasy audio."""
+    chapters = api_get("surah")["surahs"]
+    today = datetime.now(ZoneInfo("Africa/Algiers")).date()
+    total_verses = sum(chapter["numberOfAyahs"] for chapter in chapters)
+    day_index = today.toordinal() % total_verses
 
     selected_chapter = None
+    verse_number = 0
+    global_verse_number = 0
+    preceding_verses = 0
 
     for chapter in chapters:
-        count = chapter["verses_count"]
-
+        count = chapter["numberOfAyahs"]
         if day_index < count:
             selected_chapter = chapter
             verse_number = day_index + 1
+            global_verse_number = preceding_verses + verse_number
             break
-
         day_index -= count
+        preceding_verses += count
 
     if selected_chapter is None:
         raise RuntimeError("Could not select a Quran verse.")
 
-    chapter_id = selected_chapter["id"]
-    verse_key = f"{chapter_id}:{verse_number}"
+    verse = api_get(f"ayah/{global_verse_number}/{AUDIO_EDITION}")
+    audio_url = verse.get("audio", "")
+    if not isinstance(audio_url, str) or not audio_url.startswith("https://"):
+        raise RuntimeError("The Alafasy audio URL is missing or is not HTTPS.")
 
-    result = api_get(
-        f"verses/by_key/{verse_key}"
-        "?fields=text_uthmani,verse_key,verse_number,chapter_id"
-    )
-
-    verse = result["verse"]
-
-    audio_result = api_get(
-        f"quran/recitations/7?verse_key={urllib.parse.quote(verse_key, safe=':')}"
-    )
-    audio_files = audio_result.get("audio_files", [])
-    if not audio_files:
-        raise RuntimeError(f"No Alafasy audio is available for verse {verse_key}.")
-    audio_path = audio_files[0].get("url", "")
-    audio_url = (
-        audio_path
-        if audio_path.startswith("https://")
-        else urllib.parse.urljoin("https://verses.quran.foundation/", audio_path)
-    )
-
+    surah = verse.get("surah", {})
     return {
-        "surah": selected_chapter["name_arabic"],
-        "surah_number": chapter_id,
-        "verse_number": verse["verse_number"],
-        "verse_key": verse["verse_key"],
-        "arabic": verse["text_uthmani"],
+        "surah": surah.get("name", selected_chapter.get("name")),
+        "surah_number": surah.get("number", selected_chapter["number"]),
+        "verse_number": verse.get("numberInSurah", verse_number),
+        "verse_key": f"{selected_chapter['number']}:{verse_number}",
+        "arabic": verse.get("text", ""),
         "audio_url": audio_url,
         "reciter": "Mishari Rashid al-Afasy",
     }
@@ -137,11 +85,7 @@ def get_daily_verse() -> dict:
 
 if __name__ == "__main__":
     verse = get_daily_verse()
-
     print("Daily Quran verse:")
     print(verse["surah"])
     print(verse["arabic"])
-    print(
-        f"سورة رقم {verse['surah_number']} "
-        f"- الآية {verse['verse_number']}"
-    )
+    print(f"سورة رقم {verse['surah_number']} - الآية {verse['verse_number']}")
