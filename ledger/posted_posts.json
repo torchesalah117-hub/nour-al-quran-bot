@@ -224,6 +224,11 @@
     {
       "date": "2026-12-15",
       "category": "quran_verse"
+    },
+    {
+      "date": "2026-12-15",
+      "category": "dua",
+      "content_index": 5
     }
   ]
 }
