@@ -39,7 +39,7 @@ def _load_ledger(state_file: Path) -> dict:
 def _save_ledger(state_file: Path, ledger: dict) -> None:
     state_file.parent.mkdir(parents=True, exist_ok=True)
     temporary_file = state_file.with_name(f".{state_file.name}.tmp")
-    temporary_file.write_text(json.dumps(ledger, ensure_ascii=False, indent=2) + "\\n", encoding="utf-8")
+    temporary_file.write_text(json.dumps(ledger, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     temporary_file.replace(state_file)
 
 
