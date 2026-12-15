@@ -11,7 +11,7 @@ API_URL = "https://api.alquran.cloud/v1"
 AUDIO_EDITION = "ar.alafasy"
 
 
-def api_get(path: str) -> dict:
+def api_get(path: str) -> dict | list:
     """Read Quran text and Alafasy audio from the public AlQuran Cloud API."""
     request = urllib.request.Request(
         f"{API_URL}/{path.lstrip('/')}",
@@ -36,14 +36,16 @@ def api_get(path: str) -> dict:
     if not isinstance(payload, dict) or payload.get("code") != 200:
         raise RuntimeError("The Quran API did not return a successful response.")
     data = payload.get("data")
-    if not isinstance(data, dict):
+    if not isinstance(data, (dict, list)):
         raise RuntimeError("The Quran API returned an unexpected response.")
     return data
 
 
 def get_daily_verse() -> dict:
     """Choose one verse per Algeria-local day, with its matching Alafasy audio."""
-    chapters = api_get("surah")["surahs"]
+    chapters = api_get("surah")
+    if not isinstance(chapters, list) or not chapters:
+        raise RuntimeError("The Quran API did not return the surah list.")
     today = datetime.now(ZoneInfo("Africa/Algiers")).date()
     total_verses = sum(chapter["numberOfAyahs"] for chapter in chapters)
     day_index = today.toordinal() % total_verses
