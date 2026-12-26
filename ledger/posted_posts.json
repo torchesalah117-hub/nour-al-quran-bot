@@ -489,6 +489,11 @@
       "date": "2026-12-25",
       "category": "reminder",
       "content_index": 14
+    },
+    {
+      "date": "2026-12-26",
+      "category": "morning_adhkar",
+      "content_index": 0
     }
   ]
 }
