@@ -19,6 +19,12 @@ on:
     - cron: "0 16 * * *" # 17:00 Algeria (post_1700)
     - cron: "0 17 * * *" # 18:00 Algeria (post_1800)
   workflow_dispatch:
+    inputs:
+      test_publish:
+        description: "Send a temporary Telegram test message and delete it automatically"
+        required: true
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -36,6 +42,46 @@ jobs:
         run: python -m unittest discover -s services/telegram_quran_bot/tests -v
       - name: Preview scheduled posts
         run: python -m services.telegram_quran_bot.bot --preview
+
+  temporary-telegram-test:
+    if: github.event_name == 'workflow_dispatch' && inputs.test_publish
+    runs-on: ubuntu-latest
+    steps:
+      - name: Send temporary test message and delete it
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHANNEL_ID: ${{ secrets.TELEGRAM_CHANNEL_ID }}
+        run: |
+          python - <<'PY'
+          import json
+          import os
+          import time
+          import urllib.parse
+          import urllib.request
+
+          token = os.environ["TELEGRAM_BOT_TOKEN"]
+          chat_id = os.environ["TELEGRAM_CHANNEL_ID"]
+          base = f"https://api.telegram.org/bot{token}/"
+
+          def call(method, payload):
+              data = urllib.parse.urlencode(payload).encode()
+              req = urllib.request.Request(base + method, data=data)
+              with urllib.request.urlopen(req, timeout=30) as response:
+                  result = json.loads(response.read().decode())
+              if not result.get("ok"):
+                  raise RuntimeError(f"Telegram {method} failed: {result}")
+              return result["result"]
+
+          sent = call("sendMessage", {
+              "chat_id": chat_id,
+              "text": "🧪 اختبار مؤقت للنشر الآلي في قناة نور القرآن. سيتم حذف هذه الرسالة تلقائياً بعد 20 ثانية."
+          })
+          message_id = sent["message_id"]
+          print("Temporary test message sent successfully.")
+          time.sleep(20)
+          call("deleteMessage", {"chat_id": chat_id, "message_id": message_id})
+          print("Temporary test message deleted successfully.")
+          PY
 
   scheduled-post:
     if: github.event_name == 'schedule'
