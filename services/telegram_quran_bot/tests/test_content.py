@@ -15,6 +15,31 @@ class ContentTests(unittest.TestCase):
     def test_rotation(self):
         library = load_content(CONTENT_PATH)
         self.assertEqual(choose_content(library,"post_0900",0),choose_content(library,"post_0900",15))
+
+    def test_repeated_groups_use_different_items_in_the_same_day(self):
+        library = load_content(CONTENT_PATH)
+        day = 739612
+        self.assertNotEqual(
+            choose_content(library, "post_0900", day),
+            choose_content(library, "post_1100", day),
+        )
+        self.assertNotEqual(
+            choose_content(library, "post_0900", day),
+            choose_content(library, "post_1400", day),
+        )
+        self.assertNotEqual(
+            choose_content(library, "post_1400", day),
+            choose_content(library, "post_1700", day),
+        )
+        self.assertNotEqual(
+            choose_content(library, "post_0800", day),
+            choose_content(library, "post_1300", day),
+        )
+        self.assertNotEqual(
+            choose_content(library, "post_1000", day),
+            choose_content(library, "post_1600", day),
+        )
+
     def test_verse_reference(self):
         message = format_message(load_content(CONTENT_PATH)["post_0900"][0])
         self.assertIn("سورة الحديد، الآية 4",message)
