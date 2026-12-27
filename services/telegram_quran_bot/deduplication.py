@@ -5,7 +5,7 @@ from datetime import date, datetime, timedelta
 from pathlib import Path
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-from services.telegram_quran_bot.config import SCHEDULE_DEFAULTS
+from services.telegram_quran_bot.config import SCHEDULE_DEFAULTS, SCHEDULE_CONTENT_OFFSETS
 
 
 VALID_CATEGORIES = frozenset(category for category, _, _ in SCHEDULE_DEFAULTS)
@@ -81,10 +81,10 @@ def claim_post(
     available = [index for index in range(content_count) if index not in recent_indices]
     if available:
         # Stable daily rotation among items not used in the previous 30 days.
-        content_index = available[post_date.toordinal() % len(available)]
+        content_index = available[(post_date.toordinal() + SCHEDULE_CONTENT_OFFSETS.get(category, 0)) % len(available)]
     else:
         # If the library has fewer than 30 distinct items, reuse the least-recent slot.
-        content_index = post_date.toordinal() % content_count
+        content_index = (post_date.toordinal() + SCHEDULE_CONTENT_OFFSETS.get(category, 0)) % content_count
 
     cutoff = post_date - timedelta(days=LEDGER_RETENTION_DAYS)
     ledger["claims"] = [
