@@ -3,6 +3,7 @@ import json
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
+from services.telegram_quran_bot.config import SCHEDULE_CONTENT_OFFSETS
 
 CONTENT_PATH = Path(__file__).with_name("content.json")
 
@@ -44,7 +45,8 @@ def choose_content(library, category: str, day_index: int) -> ContentItem:
     items = library.get(category)
     if not items:
         raise ValueError(f"No content is configured for category: {category}.")
-    return items[day_index % len(items)]
+    offset = SCHEDULE_CONTENT_OFFSETS.get(category, 0)
+    return items[(day_index + offset) % len(items)]
 
 def format_message(item: ContentItem) -> str:
     parts = [item.title, item.arabic]
