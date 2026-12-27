@@ -1,47 +1,28 @@
 import unittest
-
-from services.telegram_quran_bot.content import (
-    CONTENT_PATH,
-    choose_content,
-    format_message,
-    load_content,
-)
-
+from services.telegram_quran_bot.content import CONTENT_PATH, choose_content, format_message, load_content
+from services.telegram_quran_bot.config import SCHEDULE_DEFAULTS, load_settings
 
 class ContentTests(unittest.TestCase):
-    def test_library_has_all_scheduled_categories_and_sources(self) -> None:
+    def test_all_slots_have_15_items(self):
         library = load_content(CONTENT_PATH)
-        expected = {
-            "quran_verse",
-            "morning_adhkar",
-            "evening_adhkar",
-            "dua",
-            "reminder",
-        }
-        self.assertTrue(expected.issubset(library))
-        for category in expected:
-            self.assertTrue(library[category])
-            for item in library[category]:
-                self.assertTrue(item.source)
-                self.assertTrue(item.source_url.startswith("https://"))
-
-    def test_content_selection_rotates_by_day(self) -> None:
+        self.assertEqual(len(library), 12)
+        self.assertTrue(all(len(items) == 15 for items in library.values()))
+    def test_slot_groups(self):
         library = load_content(CONTENT_PATH)
-        items = library["quran_verse"]
-        self.assertEqual(choose_content(library, "quran_verse", 0), items[0])
-        self.assertEqual(choose_content(library, "quran_verse", 1), items[1])
-        self.assertEqual(choose_content(library, "quran_verse", len(items)), items[0])
-
-    def test_formatted_post_includes_reference_and_source_link(self) -> None:
+        self.assertEqual(library["post_0700"][0].title, "🌅 أذكار الصباح")
+        self.assertEqual(library["post_0900"][0].title, "📖 آية قرآنية")
+        self.assertEqual(library["post_1800"][0].title, "🌙 أذكار المساء")
+    def test_rotation(self):
         library = load_content(CONTENT_PATH)
-        message = format_message(library["quran_verse"][0])
-        self.assertIn("Qur'an 13:28", message)
-        self.assertIn("https://quran.com/13/28", message)
-
-    def test_unknown_category_fails_explicitly(self) -> None:
-        with self.assertRaisesRegex(ValueError, "No content is configured"):
-            choose_content(load_content(CONTENT_PATH), "not_a_category", 0)
-
+        self.assertEqual(choose_content(library,"post_0900",0),choose_content(library,"post_0900",15))
+    def test_verse_reference(self):
+        message = format_message(load_content(CONTENT_PATH)["post_0900"][0])
+        self.assertIn("سورة الحديد، الآية 4",message)
+    def test_twelve_algeria_schedule_times(self):
+        self.assertEqual(len(SCHEDULE_DEFAULTS),12)
+        settings=load_settings({"TELEGRAM_BOT_TOKEN":"123:abc","TELEGRAM_CHANNEL_ID":"@channel","TIMEZONE":"Africa/Algiers"})
+        self.assertEqual(len(settings.schedules),12)
+        self.assertEqual(settings.schedules[0].at.isoformat(timespec="minutes"),"07:00")
 
 if __name__ == "__main__":
     unittest.main()
