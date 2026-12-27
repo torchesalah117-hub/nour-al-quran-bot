@@ -50,4 +50,4 @@ def format_message(item: ContentItem) -> str:
     parts = [item.title, item.arabic]
     if item.source:
         parts.append(item.source)
-    return chr(10) + chr(10).join(parts)
+    return (chr(10) + chr(10)).join(parts)
