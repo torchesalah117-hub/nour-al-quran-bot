@@ -2,12 +2,18 @@ name: Quran Telegram scheduled posts
 
 on:
   schedule:
-    # GitHub cron uses UTC; Algeria is UTC+01:00.
-    - cron: "0 6 * * *" # 07:00 Algeria — morning adhkar
-    - cron: "0 8 * * *" # 09:00 Algeria — Quran verse
-    - cron: "0 12 * * *" # 13:00 Algeria — dua
-    - cron: "0 17 * * *" # 18:00 Algeria — evening adhkar
-    - cron: "0 19 * * *" # 20:00 Algeria — reminder
+    - cron: "0 6 * * *" # 07:00 Algeria (post_0700)
+    - cron: "0 7 * * *" # 08:00 Algeria (post_0800)
+    - cron: "0 8 * * *" # 09:00 Algeria (post_0900)
+    - cron: "0 9 * * *" # 10:00 Algeria (post_1000)
+    - cron: "0 10 * * *" # 11:00 Algeria (post_1100)
+    - cron: "0 11 * * *" # 12:00 Algeria (post_1200)
+    - cron: "0 12 * * *" # 13:00 Algeria (post_1300)
+    - cron: "0 13 * * *" # 14:00 Algeria (post_1400)
+    - cron: "0 14 * * *" # 15:00 Algeria (post_1500)
+    - cron: "0 15 * * *" # 16:00 Algeria (post_1600)
+    - cron: "0 16 * * *" # 17:00 Algeria (post_1700)
+    - cron: "0 17 * * *" # 18:00 Algeria (post_1800)
   workflow_dispatch:
 
 permissions:
@@ -18,14 +24,11 @@ jobs:
     if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     steps:
-      - name: Check out the repository
-        uses: actions/checkout@v4
-      - name: Set up Python
-        uses: actions/setup-python@v5
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Preview all scheduled content without sending
-        run: python -m services.telegram_quran_bot.bot --preview
+      - run: python -m services.telegram_quran_bot.bot --preview
 
   scheduled-post:
     if: github.event_name == 'schedule'
@@ -41,37 +44,36 @@ jobs:
       STATE_WORKTREE: ../quran-bot-post-ledger
       STATE_FILE: ../quran-bot-post-ledger/ledger/posted_posts.json
     steps:
-      - name: Check out the repository
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
         with:
           fetch-depth: 1
           persist-credentials: true
-      - name: Set up Python
-        uses: actions/setup-python@v5
+      - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Install video rendering tools
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y ffmpeg fonts-dejavu-core
-          python -m pip install --upgrade pip
-          python -m pip install Pillow arabic-reshaper python-bidi
-      - name: Select the category from the scheduled UTC time
+      - name: Select scheduled slot
         id: category
         env:
           SCHEDULE_CRON: ${{ github.event.schedule }}
         shell: bash
         run: |
           case "$SCHEDULE_CRON" in
-            "0 6 * * *") category="morning_adhkar" ;;
-            "0 8 * * *") category="quran_verse" ;;
-            "0 12 * * *") category="dua" ;;
-            "0 17 * * *") category="evening_adhkar" ;;
-            "0 19 * * *") category="reminder" ;;
+            "0 6 * * *") category="post_0700" ;;
+            "0 7 * * *") category="post_0800" ;;
+            "0 8 * * *") category="post_0900" ;;
+            "0 9 * * *") category="post_1000" ;;
+            "0 10 * * *") category="post_1100" ;;
+            "0 11 * * *") category="post_1200" ;;
+            "0 12 * * *") category="post_1300" ;;
+            "0 13 * * *") category="post_1400" ;;
+            "0 14 * * *") category="post_1500" ;;
+            "0 15 * * *") category="post_1600" ;;
+            "0 16 * * *") category="post_1700" ;;
+            "0 17 * * *") category="post_1800" ;;
             *) echo "Unexpected schedule: $SCHEDULE_CRON" >&2; exit 1 ;;
           esac
           echo "category=$category" >> "$GITHUB_OUTPUT"
-      - name: Prepare the persistent ledger branch
+      - name: Prepare persistent ledger branch
         shell: bash
         run: |
           refs="$(git ls-remote --heads origin "refs/heads/$STATE_BRANCH")"
@@ -84,25 +86,22 @@ jobs:
           mkdir -p "$(dirname "$STATE_FILE")"
           git -C "$STATE_WORKTREE" config user.name "github-actions[bot]"
           git -C "$STATE_WORKTREE" config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-      - name: Claim this category and Algeria-local date
+      - name: Claim slot before sending
         id: claim
         env:
           POST_CATEGORY: ${{ steps.category.outputs.category }}
         run: |
-          python -m services.telegram_quran_bot.bot \
-            --claim-once "$POST_CATEGORY" \
-            --state-file "$STATE_FILE" >> "$GITHUB_OUTPUT"
-      - name: Save the claim before contacting Telegram
+          python -m services.telegram_quran_bot.bot --claim-once "$POST_CATEGORY" --state-file "$STATE_FILE" >> "$GITHUB_OUTPUT"
+      - name: Save claim
         if: steps.claim.outputs.should_send == 'true'
         env:
           POST_CATEGORY: ${{ steps.category.outputs.category }}
           POST_DATE: ${{ steps.claim.outputs.post_date }}
         run: |
           git -C "$STATE_WORKTREE" add ledger/posted_posts.json
-          git -C "$STATE_WORKTREE" commit \
-            -m "chore(bot-state): reserve $POST_CATEGORY for $POST_DATE"
+          git -C "$STATE_WORKTREE" commit -m "chore(bot-state): reserve $POST_CATEGORY for $POST_DATE"
           git -C "$STATE_WORKTREE" push origin "HEAD:$STATE_BRANCH"
-      - name: Send the claimed post once
+      - name: Send text post
         if: steps.claim.outputs.should_send == 'true'
         env:
           POST_CATEGORY: ${{ steps.category.outputs.category }}
@@ -110,10 +109,7 @@ jobs:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHANNEL_ID: ${{ secrets.TELEGRAM_CHANNEL_ID }}
         run: |
-          python -m services.telegram_quran_bot.bot \
-            --send-claimed "$POST_CATEGORY" \
-            --post-date "$POST_DATE" \
-            --state-file "$STATE_FILE"
-      - name: Skip an already claimed post
+          python -m services.telegram_quran_bot.bot --send-claimed "$POST_CATEGORY" --post-date "$POST_DATE" --state-file "$STATE_FILE"
+      - name: Skip duplicate slot
         if: steps.claim.outputs.should_send == 'false'
-        run: echo "This category is already claimed for this Algeria-local date; nothing was sent."
+        run: echo "This slot is already claimed for today; nothing was sent."
