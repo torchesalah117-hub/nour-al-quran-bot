@@ -20,6 +20,15 @@ class Settings:
     timezone: ZoneInfo
     schedules: tuple[Schedule, ...]
 
+SCHEDULE_CONTENT_OFFSETS = {
+    "post_1300": 1,
+    "post_1100": 1,
+    "post_1400": 2,
+    "post_1700": 3,
+    "post_1500": 1,
+    "post_1600": 1,
+}
+
 SCHEDULE_DEFAULTS = (
     ("post_0700", "POST_TIME_0700", "07:00"),
     ("post_0800", "POST_TIME_0800", "08:00"),
