@@ -28,7 +28,10 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: python -m services.telegram_quran_bot.bot --preview
+      - name: Run unit tests
+        run: python -m unittest discover -s services/telegram_quran_bot/tests -v
+      - name: Preview scheduled posts
+        run: python -m services.telegram_quran_bot.bot --preview
 
   scheduled-post:
     if: github.event_name == 'schedule'
