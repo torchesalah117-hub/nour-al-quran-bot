@@ -70,21 +70,9 @@ def claim_post(
         if entry["date"] == post_date.isoformat() and entry["category"] == category:
             return False, post_date
 
-    oldest = post_date - timedelta(days=CONTENT_NO_REPEAT_DAYS)
-    recent_indices = {
-        entry["content_index"]
-        for entry in claims
-        if entry["category"] == category
-        and entry.get("content_index") is not None
-        and oldest <= date.fromisoformat(entry["date"]) < post_date
-    }
-    available = [index for index in range(content_count) if index not in recent_indices]
-    if available:
-        # Stable daily rotation among items not used in the previous 30 days.
-        content_index = available[(post_date.toordinal() + SCHEDULE_CONTENT_OFFSETS.get(category, 0)) % len(available)]
-    else:
-        # If the library has fewer than 30 distinct items, reuse the least-recent slot.
-        content_index = (post_date.toordinal() + SCHEDULE_CONTENT_OFFSETS.get(category, 0)) % content_count
+    # The 15-day library intentionally cycles every 15 days. Slot offsets
+    # keep repeated groups (e.g. four daily verses) distinct within one day.
+    content_index = (post_date.toordinal() + SCHEDULE_CONTENT_OFFSETS.get(category, 0)) % content_count
 
     cutoff = post_date - timedelta(days=LEDGER_RETENTION_DAYS)
     ledger["claims"] = [
