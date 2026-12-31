@@ -730,6 +730,11 @@
       "date": "2026-12-31",
       "category": "post_0800",
       "content_index": 1
+    },
+    {
+      "date": "2026-12-31",
+      "category": "post_0900",
+      "content_index": 1
     }
   ]
 }
