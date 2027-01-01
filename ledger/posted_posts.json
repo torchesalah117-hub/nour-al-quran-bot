@@ -805,6 +805,11 @@
       "date": "2027-01-01",
       "category": "post_1100",
       "content_index": 3
+    },
+    {
+      "date": "2027-01-01",
+      "category": "post_1200",
+      "content_index": 2
     }
   ]
 }
